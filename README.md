@@ -8,7 +8,7 @@
 
 A top-down space exploration game for the make.fun bounty
 [best-space-exploration-game-20261204-1200](https://make.fun/bounty/best-space-exploration-game-20261204-1200).
-3 star systems, 21 planets, 36 sites, 12 discoveries, survey ranks.
+4 star systems, 28 planets, 48 sites, 16 discoveries, survey ranks.
 
 ## The game
 
@@ -29,10 +29,11 @@ up to Master Cartographer.
 - **Modes:** Survey (nova in 5:00 — a sensible route finishes with time to spare)
   and Free Drift (no timer, no nova).
 - **Systems:** Veyl-9 (red giant), Kessar Drift (blue-white star), Marrow Deep
-  (orange dwarf) — each with 7 named planets and 5 anomalies, all original.
+  (orange dwarf), Hollow Reach (white dwarf) — each with 7 named planets and 5
+  anomalies, all original.
 - **Results:** planets surveyed, anomalies charted, samples, time used, nova time
   left, fuel left, survey rank and feats (Full House, Fuel Miser, Swift Survey,
-  Anomaly Hunter, First Light).
+  Anomaly Hunter, First Light, Hollow Light, Sample Haul).
 - **Sound:** WebAudio synth — thruster hum, scan sweep, discovery chime, nova
   warning, finish fanfare. M mutes. No audio files, no network requests at all.
 
@@ -49,15 +50,16 @@ node serve.ts   # from the repo root, serves http://localhost:8080
 - `main.ts` — hands the entry in: copies `game/` + `screenshots/` to `/output`
   and writes `/output/dossier.json` with the vendored make.fun library.
 - `game/index.html` — the page and canvas.
-- `game/src/` — one job per file: `config` (tuning + palette), `systems` (the 3
-  systems, 21 planets, 15 anomalies, 12 discoveries), `physics` (thrust/drift,
+- `game/src/` — one job per file: `config` (tuning + palette), `systems` (the 4
+  systems, 28 planets, 20 anomalies, 16 discoveries), `physics` (thrust/drift,
   scan range), `world` (phases, scanning, discoveries, log, results, feats),
   `ai` (autopilot), `render` (canvas, HUD, minimap, screens), `input`
   (keyboard + mouse), `audio` (WebAudio synth), `shots` (screenshot scenes),
   `main` (boot/loop), `random` (seeded RNG).
 - `screenshots/` — 4 real renders of the game's own code, 1280×720 JPEG:
   `1-start.jpg` (title + full system map + rules), `2-hero.jpg` (mid-flight:
-  ship + planets + samples + discovery log in one frame), `3-discovery.jpg`
+  ship + planets + samples + discovery log in one frame, staged 6/7 surveyed
+  with fuel 44 and nova 02:17), `3-discovery.jpg`
   (DISCOVERY! banner + newly scanned planet lit + thin nova timer),
   `4-results.jpg` (SURVEY COMPLETE, 7/7, samples, time left, rank).
 - `shots.json` — the scenes behind the screenshots (`?shot=` + seed).
