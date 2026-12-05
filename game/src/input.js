@@ -8,6 +8,7 @@ export const ACTION_PAUSE = 2;
 export const ACTION_MUTE = 4;
 export const ACTION_RESTART = 8;
 export const ACTION_SCAN = 16;
+export const ACTION_ROUTE = 32;
 
 const LEFT = new Set(['ArrowLeft', 'KeyA']);
 const RIGHT = new Set(['ArrowRight', 'KeyD']);
@@ -19,6 +20,7 @@ const SCAN_KEYS = new Set(['KeyE']);
 const PAUSE = new Set(['KeyP', 'Escape']);
 const MUTE = new Set(['KeyM']);
 const RESTART = new Set(['KeyR']);
+const ROUTE = new Set(['KeyQ']);
 
 export function createInput(canvas) {
   let left = false;
@@ -49,6 +51,8 @@ export function createInput(canvas) {
       if (!event.repeat) actions |= ACTION_MUTE;
     } else if (RESTART.has(event.code)) {
       if (!event.repeat) actions |= ACTION_RESTART;
+    } else if (ROUTE.has(event.code)) {
+      if (!event.repeat) actions |= ACTION_ROUTE;
     } else return;
     event.preventDefault();
   });

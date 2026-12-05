@@ -9,7 +9,7 @@
 import { BEST_KEY, COUNTDOWN, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_DISCOVERY, EVENT_FINISH, EVENT_GO, EVENT_NOVA_WARNING, PHASE_COUNTDOWN, PHASE_OVER, PHASE_PLAYING } from './world.js';
-import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PAUSE, ACTION_RESTART, ACTION_SCAN, createInput } from './input.js';
+import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PAUSE, ACTION_RESTART, ACTION_ROUTE, ACTION_SCAN, createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 import { stageShot } from './shots.js';
@@ -47,9 +47,16 @@ function saveBest(best) {
 
 function runShot(name) {
   const scene = stageShot(name, world);
+  // The results frame shows the survey that just finished: record its best the
+  // way the live game's finishSurvey does, so the progression strip reads 1/6
+  // charted instead of contradicting the completed survey.
+  let best = 0;
+  if (scene.screen === SCREEN_OVER && world.state.result) {
+    best = { [world.state.system.id]: world.state.result.samples };
+  }
   let painted = 0;
   function paint() {
-    renderer.draw(world, scene.screen, 0);
+    renderer.draw(world, scene.screen, best);
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;
@@ -150,6 +157,17 @@ function runGame() {
         announce('Paused.');
       } else if (actions & ACTION_RESTART) {
         startSurvey();
+      } else if (actions & ACTION_ROUTE) {
+        world.toggleRoute();
+        announce(world.state.routeMode === 'burn' ? 'Route: BURN — fast, thirsty.' : 'Route: SLINGSHOT — slow, thrifty.');
+      }
+      // A click on the ROUTE card flips the route the same way Q does.
+      if (click) {
+        const route = renderer.getButtons().route;
+        if (route && clickHits(route, click)) {
+          world.toggleRoute();
+          announce(world.state.routeMode === 'burn' ? 'Route: BURN — fast, thirsty.' : 'Route: SLINGSHOT — slow, thrifty.');
+        }
       }
     } else if (screen === SCREEN_PAUSED) {
       if (actions & (ACTION_PAUSE | ACTION_CONFIRM)) {
@@ -204,7 +222,7 @@ function runGame() {
       ship ? ship.thrusting : false,
       world.state.scanning ? world.state.scanning.progress : 0,
     );
-    renderer.draw(world, screen, bestForSystem());
+    renderer.draw(world, screen, best);
     if (world.state.phase === PHASE_OVER && screen === SCREEN_PLAY) finishSurvey();
   }
 

@@ -62,6 +62,16 @@ export const SCAN = {
   holdSpeed: 70, // the ship must be slower than this to hold a scan
 };
 
+/** The route decision: every leg to the next planet is flown one of two ways.
+ *  BURN is fast and thirsty — 1.5x thrust for 1.4x fuel drain. SLINGSHOT is slow
+ *  and thrifty — 0.65x thrust for 0.4x fuel drain, so it spends nova time
+ *  instead of fuel. The trade is fuel against the clock, and the choice is the
+ *  player's on every leg (Q, or click the ROUTE card). */
+export const ROUTE = {
+  burn: { thrustMul: 1.5, drainMul: 1.4, label: 'BURN' },
+  sling: { thrustMul: 0.65, drainMul: 0.4, label: 'SLINGSHOT' },
+};
+
 /** How long the DISCOVERY! banner stays up after a find, in seconds. */
 export const BANNER_SECONDS = 2.6;
 

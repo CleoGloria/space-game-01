@@ -22,6 +22,10 @@ export function driveShip(world) {
   const ship = state.ship;
   const drive = { steer: 0, throttle: 0, braking: false, boost: false, scan: false };
 
+  // The autopilot flies the route decision too: burn while the tanks are full,
+  // slingshot when fuel runs thin — the same trade the player makes with Q.
+  world.setRoute(state.fuel < 45 ? 'sling' : 'burn');
+
   // Hold a scan that is already running: stay slow and stay in range.
   if (state.scanning) {
     const target = state.scanning.body;

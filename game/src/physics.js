@@ -26,24 +26,26 @@ export function shipSpeed(ship) {
 
 /**
  * One fixed step of flight. `drive` is { steer: -1..1, throttle: 0..1, braking,
- * boost, scan }. `fuel` is the ship's fuel, used to decide whether the burn is a
- * full burn or the emergency reserve. Returns the fuel the step burned.
+ * boost, scan, route: { thrustMul, drainMul } }. `fuel` is the ship's fuel, used
+ * to decide whether the burn is a full burn or the emergency reserve. Returns
+ * the fuel the step burned.
  */
 export function stepShip(ship, drive, fuel, dt) {
   const fullBurn = fuel > 0;
   const power = fullBurn ? 1 : FUEL.emergencyThrust;
+  const route = drive.route || { thrustMul: 1, drainMul: 1 };
   ship.angle += drive.steer * SHIP.turn * dt;
   let burned = 0;
   ship.thrusting = false;
   ship.boosting = false;
   ship.braking = !!drive.braking;
   if (drive.throttle > 0) {
-    const accel = SHIP.thrust * power * (drive.boost && fullBurn ? SHIP.boostThrust : 1);
+    const accel = SHIP.thrust * power * (drive.boost && fullBurn ? SHIP.boostThrust : 1) * route.thrustMul;
     ship.vx += Math.cos(ship.angle) * accel * dt;
     ship.vy += Math.sin(ship.angle) * accel * dt;
     ship.thrusting = true;
     ship.boosting = !!(drive.boost && fullBurn);
-    if (fullBurn) burned += FUEL.thrustDrain * dt + (drive.boost ? FUEL.boostDrain * dt : 0);
+    if (fullBurn) burned += FUEL.thrustDrain * route.drainMul * dt + (drive.boost ? FUEL.boostDrain * dt : 0);
   }
   if (drive.braking) {
     const sp = shipSpeed(ship);

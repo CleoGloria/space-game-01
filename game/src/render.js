@@ -4,7 +4,7 @@
 // the nova timer under it, SAMPLES and SURVEYED big top-right, the objective
 // top-centre, the discovery log bottom-left and a minimap bottom-right.
 
-import { FIELD, FONT, ORBIT_SCALE, PALETTE, STAR } from './config.js';
+import { FIELD, FONT, ORBIT_SCALE, PALETTE, ROUTE, STAR } from './config.js';
 import { SYSTEMS } from './systems.js';
 
 export const SCREEN_TITLE = 'title';
@@ -22,7 +22,7 @@ export function createRenderer(canvas) {
   let scale = 1;
   let ox = 0;
   let oy = 0;
-  let buttons = { systems: [], modes: [], start: null, again: null, title: null };
+  let buttons = { systems: [], modes: [], start: null, again: null, title: null, route: null };
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
@@ -419,6 +419,33 @@ export function createRenderer(canvas) {
 
     // Rules, one line, bottom centre.
     text('Scan it before the star dies. Fuel is the bet, discovery pays the next jump.', 640, 712, 13, PALETTE.muted, 'center', 500);
+
+    // ROUTE card, bottom centre: the leg to the next planet, flown one of two
+    // ways — BURN (fast, thirsty) or SLINGSHOT (slow, thrifty). The choice is
+    // the game's central decision, so it sits in the frame with its costs.
+    const nextLeg = world.nearestUnscanned();
+    const rx = 556;
+    const ry = 606;
+    const rw = 520;
+    const rh = 96;
+    panel(rx, ry, rw, rh, 'rgba(11,18,32,0.82)');
+    buttons.route = { x: rx, y: ry, w: rw, h: rh };
+    text(nextLeg ? `ROUTE → ${nextLeg.body.name}` : 'ROUTE — all planets surveyed', rx + 14, ry + 22, 14, PALETTE.muted, 'left', 700);
+    const burnOn = state.routeMode === 'burn';
+    const optW = 240;
+    const optH = 50;
+    const oy = ry + 30;
+    const bx = rx + 14;
+    const sx2 = rx + rw - 14 - optW;
+    // BURN option.
+    panel(bx, oy, optW, optH, burnOn ? '#2a2410' : 'rgba(11,18,32,0.6)', burnOn ? PALETTE.gold : PALETTE.panelEdge);
+    text(`BURN ${burnOn ? '●' : '○'}`, bx + 12, oy + 22, 16, burnOn ? PALETTE.gold : PALETTE.text, 'left', 800);
+    text('1.5× thrust · 1.4× drain · FAST', bx + 12, oy + 44, 12, PALETTE.muted, 'left', 500);
+    // SLINGSHOT option.
+    panel(sx2, oy, optW, optH, !burnOn ? '#10241a' : 'rgba(11,18,32,0.6)', !burnOn ? PALETTE.samples : PALETTE.panelEdge);
+    text(`SLINGSHOT ${!burnOn ? '●' : '○'}`, sx2 + 12, oy + 22, 16, !burnOn ? PALETTE.samples : PALETTE.text, 'left', 800);
+    text('0.65× thrust · 0.4× drain · SLOW', sx2 + 12, oy + 44, 12, PALETTE.muted, 'left', 500);
+    text('Q or click to switch — burn spends fuel, slingshot spends nova time.', rx + rw / 2, ry + rh - 4, 11, PALETTE.muted, 'center', 500);
   }
 
   function drawBanner(state) {
@@ -444,32 +471,41 @@ export function createRenderer(canvas) {
   }
 
   function drawTitle(state, best) {
+    // `best` is the whole best-survey map (system id -> samples) in the live
+    // game, or 0 in a screenshot scene: read it defensively.
+    const bestMap = (best && typeof best === 'object') ? best : {};
+    const bestHere = bestMap[state.system.id] || 0;
+    const charted = SYSTEMS.filter((s) => (bestMap[s.id] || 0) > 0).length;
     ctx.fillStyle = 'rgba(5,7,15,0.85)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    buttons = { systems: [], modes: [], start: null, again: null, title: null };
+    buttons = { systems: [], modes: [], start: null, again: null, title: null, route: null };
     text('NOVA SURVEY', 640, 108, 72, PALETTE.text, 'center', 900);
     text('chart a dying star system before it blows', 640, 142, 22, PALETTE.gold, 'center', 600);
     text('Every scan costs fuel. Every discovery pays the next jump.', 640, 172, 17, PALETTE.muted, 'center', 500);
-    text('Arrows / WASD fly · Space boost · E scan · Down brake · P pause · R restart', 640, 196, 15, PALETTE.muted, 'center', 500);
+    text('Arrows / WASD fly · Space boost · E scan · Q route · Down brake · P pause · R restart', 640, 196, 15, PALETTE.muted, 'center', 500);
 
-    // System cards, four across.
+    // System cards, three across and two down.
     SYSTEMS.forEach((sys, i) => {
-      const x = 20 + i * 313;
-      const y = 232;
-      const w = 301;
-      const h = 132;
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      const x = 20 + col * 420;
+      const y = 228 + row * 128;
+      const w = 400;
+      const h = 116;
       const selected = state.systemIndex === i;
+      const sysBest = bestMap[sys.id] || 0;
       panel(x, y, w, h, selected ? '#16233d' : PALETTE.panel, selected ? PALETTE.gold : PALETTE.panelEdge);
       ctx.fillStyle = sys.starColor;
       ctx.beginPath();
       ctx.arc(x + 28, y + 30, 12, 0, Math.PI * 2);
       ctx.fill();
       text(sys.name, x + 50, y + 36, 22, PALETTE.text, 'left', 800);
-      text('7 planets · 5 anomalies · 16 discoveries', x + 20, y + 66, 14, PALETTE.muted, 'left', 500);
-      wrapLines(sys.nova, 38).forEach((line, li) => {
+      text('7 planets · 5 anomalies · 24 discoveries', x + 20, y + 66, 14, PALETTE.muted, 'left', 500);
+      wrapLines(sys.nova, 48).forEach((line, li) => {
         text(line, x + 20, y + 92 + li * 17, 13, PALETTE.muted, 'left', 500);
       });
       if (selected) text('SELECTED', x + w - 20, y + 30, 12, PALETTE.gold, 'right', 800);
+      else if (sysBest > 0) text(`✓ SURVEYED · best ${sysBest}`, x + w - 20, y + 30, 12, PALETTE.gold, 'right', 700);
       buttons.systems.push({ x, y, w, h, index: i });
     });
 
@@ -480,7 +516,7 @@ export function createRenderer(canvas) {
     ];
     modes.forEach((m, i) => {
       const x = 340 + i * 320;
-      const y = 392;
+      const y = 488;
       const w = 300;
       const h = 48;
       const selected = state.mode === m.mode;
@@ -491,12 +527,30 @@ export function createRenderer(canvas) {
 
     // Start button.
     const sx = 490;
-    const sy = 470;
+    const sy = 556;
     panel(sx, sy, 300, 60, '#1c2f1e', PALETTE.ok);
     text(state.mode === 'survey' ? 'START SURVEY' : 'START FREE DRIFT', 640, sy + 39, 24, PALETTE.ok, 'center', 800);
     buttons.start = { x: sx, y: sy, w: 300, h: 60 };
-    text('Click a system, pick a mode, then start — or press Enter.', 640, 560, 14, PALETTE.muted, 'center', 500);
-    if (best > 0) text(`Best survey on ${state.system.name}: ${best} samples`, 640, 586, 14, PALETTE.gold, 'center', 600);
+    text('Click a system, pick a mode, then start — or press Enter.', 640, 640, 14, PALETTE.muted, 'center', 500);
+    if (bestHere > 0) text(`Best survey on ${state.system.name}: ${bestHere} samples`, 640, 666, 14, PALETTE.gold, 'center', 600);
+    // Progression strip: which systems are charted, which are still uncharted.
+    const strip = `CHARTED ${charted}/6 SYSTEMS`;
+    ctx.font = `700 13px ${FONT}`;
+    const stripW = ctx.measureText(strip).width;
+    const dotGap = 24;
+    const dotsW = SYSTEMS.length * dotGap;
+    const totalW = stripW + 16 + dotsW;
+    let dx = 640 - totalW / 2;
+    text(strip, dx, 694, 13, PALETTE.muted, 'left', 700);
+    dx += stripW + 16;
+    SYSTEMS.forEach((sys, i) => {
+      const done = (bestMap[sys.id] || 0) > 0;
+      ctx.fillStyle = done ? PALETTE.gold : 'rgba(147,163,194,0.45)';
+      ctx.beginPath();
+      ctx.arc(dx + i * dotGap + 6, 689, 6, 0, Math.PI * 2);
+      ctx.fill();
+      if (done) text('✓', dx + i * dotGap + 6, 693, 9, '#10130f', 'center', 800);
+    });
   }
 
   function drawPaused() {
@@ -506,12 +560,14 @@ export function createRenderer(canvas) {
     text('P or Enter to resume · R to restart', 640, 380, 18, PALETTE.muted, 'center', 500);
   }
 
-  function drawResults(state) {
+  function drawResults(state, best) {
+    const bestMap = (best && typeof best === 'object') ? best : {};
+    const charted = SYSTEMS.filter((s) => (bestMap[s.id] || 0) > 0).length;
     const r = state.result;
-    buttons = { systems: [], modes: [], start: null, again: null, title: null };
+    buttons = { systems: [], modes: [], start: null, again: null, title: null, route: null };
     ctx.fillStyle = 'rgba(5,7,15,0.78)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    panel(290, 96, 700, 544, PALETTE.panel, PALETTE.panelEdge);
+    panel(290, 96, 700, 568, PALETTE.panel, PALETTE.panelEdge);
     const title = r.complete ? 'SURVEY COMPLETE' : 'NOVA — SURVEY CUT SHORT';
     text(title, 640, 158, 40, r.complete ? PALETTE.gold : PALETTE.danger, 'center', 900);
     text(`Rank: ${r.rank}`, 640, 200, 26, PALETTE.text, 'center', 800);
@@ -531,18 +587,38 @@ export function createRenderer(canvas) {
     const featsY = 242 + rows.length * 30 + 12;
     if (r.feats.length > 0) {
       text('Feats', 360, featsY, 15, PALETTE.gold, 'left', 700);
-      r.feats.forEach((f, i) => {
+      const shown = r.feats.slice(0, 5);
+      shown.forEach((f, i) => {
         text(`★ ${f}`, 360, featsY + 24 + i * 20, 14, PALETTE.text, 'left', 500);
       });
+      if (r.feats.length > 5) text(`+ ${r.feats.length - 5} more feats`, 360, featsY + 24 + shown.length * 20, 14, PALETTE.muted, 'left', 500);
     }
-    const by = 580;
+    // Progression strip: which of the six systems are charted so far.
+    const strip = `SYSTEMS ${charted}/6 CHARTED`;
+    ctx.font = `700 13px ${FONT}`;
+    const stripW = ctx.measureText(strip).width;
+    const dotGap = 24;
+    const dotsW = SYSTEMS.length * dotGap;
+    const totalW = stripW + 16 + dotsW;
+    let dx = 640 - totalW / 2;
+    text(strip, dx, 578, 13, PALETTE.muted, 'left', 700);
+    dx += stripW + 16;
+    SYSTEMS.forEach((sys, i) => {
+      const done = (bestMap[sys.id] || 0) > 0;
+      ctx.fillStyle = done ? PALETTE.gold : 'rgba(147,163,194,0.45)';
+      ctx.beginPath();
+      ctx.arc(dx + i * dotGap + 6, 573, 6, 0, Math.PI * 2);
+      ctx.fill();
+      if (done) text('✓', dx + i * dotGap + 6, 577, 9, '#10130f', 'center', 800);
+    });
+    const by = 606;
     panel(370, by, 220, 44, '#1c2f1e', PALETTE.ok);
     text('PLAY AGAIN', 480, by + 29, 18, PALETTE.ok, 'center', 800);
     buttons.again = { x: 370, y: by, w: 220, h: 44 };
     panel(610, by, 220, 44, PALETTE.panel, PALETTE.panelEdge);
     text('CHANGE SYSTEM', 720, by + 29, 18, PALETTE.text, 'center', 700);
     buttons.title = { x: 610, y: by, w: 220, h: 44 };
-    text('R restarts · Enter returns to the title screen.', 640, 652, 13, PALETTE.muted, 'center', 500);
+    text('R restarts · Enter returns to the title screen.', 640, 678, 13, PALETTE.muted, 'center', 500);
   }
 
   return {
@@ -577,7 +653,7 @@ export function createRenderer(canvas) {
       drawHud(state, world);
       drawBanner(state);
       if (screen === SCREEN_PAUSED) drawPaused();
-      else if (screen === SCREEN_OVER) drawResults(state);
+      else if (screen === SCREEN_OVER) drawResults(state, best);
     },
   };
 }

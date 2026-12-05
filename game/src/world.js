@@ -2,7 +2,7 @@
 // log, the nova timer and the results. The renderer only reads this state; the
 // autopilot only steers the ship and presses scan.
 
-import { BANNER_SECONDS, COUNTDOWN, FUEL, NOVA_SECONDS, ORBIT_SCALE, SCAN, STAR, STEP } from './config.js';
+import { BANNER_SECONDS, COUNTDOWN, FUEL, NOVA_SECONDS, ORBIT_SCALE, ROUTE, SCAN, STAR, STEP } from './config.js';
 import { ANOMALY_FINDS, DISCOVERIES, SYSTEMS, rankFor } from './systems.js';
 import { createShip, distanceTo, inScanRange, inScoopRange, stepShip } from './physics.js';
 
@@ -62,6 +62,8 @@ export function createWorld(random) {
     scanning: null, // { body, kind: 'planet'|'anomaly', progress, seconds }
     scanFlash: 0,
     route: [],
+    routeMode: 'burn', // 'burn' (fast, thirsty) or 'sling' (slow, thrifty) — the route decision
+    slingLegs: 0, // planet scans completed while flying slingshot
     feats: [],
     result: null, // { complete, reason, rank, samples, surveyed, timeLeft, fuelLeft, feats }
     best: 0,
@@ -106,6 +108,9 @@ export function createWorld(random) {
     if (state.anomaliesFound >= 2) grantFeat('ANOMALY HUNTER — 2+ anomalies charted');
     if (state.discoveries >= 1) grantFeat('FIRST LIGHT — first discovery logged');
     if (complete && state.system.id === 'hollow-reach') grantFeat('HOLLOW LIGHT — charted the white dwarf');
+    if (complete && state.system.id === 'cinderfall') grantFeat('CINDERLIGHT — charted the ember dwarf');
+    if (complete && state.system.id === 'vesper-deep') grantFeat('VESPER LIGHT — charted the pulsar');
+    if (state.slingLegs >= 3) grantFeat('SLINGSHOT SAVER — 3+ legs on the slingshot');
     if (state.samples >= 450) grantFeat('SAMPLE HAUL — 450+ samples banked');
     state.result = {
       complete,
@@ -138,6 +143,7 @@ export function createWorld(random) {
       state.fuel = Math.min(FUEL.max, state.fuel - FUEL.scanCost + FUEL.discoveryRefund);
       state.surveyed += 1;
       state.discoveries += 1;
+      if (state.routeMode === 'sling') state.slingLegs += 1;
       state.route.push({ x: body.x, y: body.y });
       addLog(`Found: ${body.discovery} on ${body.name} — +${find.samples} samples, +${FUEL.discoveryRefund - FUEL.scanCost} fuel`);
       state.banner = 'DISCOVERY!';
@@ -185,6 +191,8 @@ export function createWorld(random) {
       state.banner = null;
       state.scanning = null;
       state.route = [];
+      state.routeMode = 'burn';
+      state.slingLegs = 0;
       state.feats = [];
       state.result = null;
       for (const p of state.system.planets) p.scanned = false;
@@ -205,6 +213,16 @@ export function createWorld(random) {
     planets: planetStates,
     anomalies: anomalyStates,
     nearestUnscanned,
+
+    /** Pick the route for the next leg: 'burn' or 'sling'. */
+    setRoute(mode) {
+      if (mode === 'burn' || mode === 'sling') state.routeMode = mode;
+    },
+
+    /** Flip the route (Q, or click the ROUTE card). */
+    toggleRoute() {
+      state.routeMode = state.routeMode === 'burn' ? 'sling' : 'burn';
+    },
 
     /** One fixed step. `drive` is the pilot's input; returns an event bitmask. */
     step(dt, drive) {
@@ -248,7 +266,7 @@ export function createWorld(random) {
         }
       }
 
-      const burned = stepShip(state.ship, drive, state.fuel, dt);
+      const burned = stepShip(state.ship, { ...drive, route: ROUTE[state.routeMode] }, state.fuel, dt);
       state.fuel = Math.max(0, state.fuel - burned);
       // Solar scoop: park near the star and the panels drink light.
       if (inScoopRange(state.ship) && state.fuel < FUEL.max) {

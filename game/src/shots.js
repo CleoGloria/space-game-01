@@ -94,6 +94,9 @@ export function stageShot(name, world) {
     flyUntil(world, (w) => w.state.surveyed >= 6, 240);
     world.state.fuel = 55;
     world.state.novaLeft = 140;
+    // The route card reads BURN here: the ship is mid-boost on the long leg,
+    // flame up, and the card shows the fast option active.
+    world.setRoute('burn');
     flyClean(world, 3.2);
     return { screen: SCREEN_PLAY };
   }
