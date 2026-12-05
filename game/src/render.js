@@ -4,7 +4,7 @@
 // the nova timer under it, SAMPLES and SURVEYED big top-right, the objective
 // top-centre, the discovery log bottom-left and a minimap bottom-right.
 
-import { FIELD, FONT, PALETTE, STAR } from './config.js';
+import { FIELD, FONT, ORBIT_SCALE, PALETTE, STAR } from './config.js';
 import { SYSTEMS } from './systems.js';
 
 export const SCREEN_TITLE = 'title';
@@ -46,6 +46,19 @@ export function createRenderer(canvas) {
     ctx.textAlign = align;
     ctx.textBaseline = 'alphabetic';
     ctx.fillText(str, x, y);
+  }
+
+  // A label with a dark pill behind it: the name stays readable over the star's
+  // glow, a planet's ring or a route line crossing behind it.
+  function pillText(str, x, y, size, color, align = 'center', weight = 700) {
+    ctx.font = `${weight} ${size}px ${FONT}`;
+    const w = ctx.measureText(str).width;
+    const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
+    ctx.fillStyle = 'rgba(5,7,15,0.78)';
+    ctx.beginPath();
+    ctx.roundRect(left - 6, y - size - 4, w + 12, size + 8, 6);
+    ctx.fill();
+    text(str, x, y, size, color, align, weight);
   }
 
   function panel(x, y, w, h, fill = PALETTE.panel, edge = PALETTE.panelEdge) {
@@ -114,7 +127,14 @@ export function createRenderer(canvas) {
     ctx.beginPath();
     ctx.arc(STAR.x, STAR.y, r, 0, Math.PI * 2);
     ctx.fill();
-    text(`${sys.star} — dying star`, STAR.x, STAR.y + r + 20, 13, PALETTE.muted, 'center', 500);
+  }
+
+  // The star's name, drawn in the labels pass so no planet ever covers it.
+  // Just the name — "dying star" is already the whole game's premise.
+  function drawStarLabel(state) {
+    const sys = state.system;
+    const r = 46 * (1 + 0.06 * Math.sin(state.time * 0.6));
+    pillText(sys.star, STAR.x, STAR.y + r + 20, 13, PALETTE.muted, 'center', 500);
   }
 
   function drawOrbitRings(state) {
@@ -122,7 +142,7 @@ export function createRenderer(canvas) {
     ctx.lineWidth = 1;
     for (const p of state.system.planets) {
       ctx.beginPath();
-      ctx.ellipse(STAR.x, STAR.y, p.orbit, p.orbit * 0.92, 0, 0, Math.PI * 2);
+      ctx.ellipse(STAR.x, STAR.y, p.orbit * ORBIT_SCALE, p.orbit * ORBIT_SCALE * 0.92, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
   }
@@ -166,7 +186,12 @@ export function createRenderer(canvas) {
       ctx.fill();
       text('✓', p.x + p.radius * 0.8, p.y - p.radius * 0.8 + 4.5, 11, '#10130f', 'center', 800);
     }
-    text(p.name, p.x, p.y - p.radius - 8, 14, p.scanned ? PALETTE.gold : PALETTE.text, 'center', 700);
+  }
+
+  // A planet's name, drawn in the labels pass so a later planet's body can
+  // never cover it.
+  function drawPlanetLabel(p) {
+    pillText(p.name, p.x, p.y - p.radius - 8, 14, p.scanned ? PALETTE.gold : PALETTE.text, 'center', 700);
   }
 
   function drawAnomaly(a, state) {
@@ -226,8 +251,13 @@ export function createRenderer(canvas) {
       ctx.fillRect(-s / 2, -s / 2, s, s);
     }
     ctx.restore();
-    if (!a.scanned) text(a.name, a.x, a.y + a.radius + 14, 12, PALETTE.muted, 'center', 500);
-    else text(`✓ ${a.name}`, a.x, a.y + a.radius + 14, 12, PALETTE.gold, 'center', 600);
+  }
+
+  // An anomaly's name, drawn in the labels pass so a later body's drawing can
+  // never cover it.
+  function drawAnomalyLabel(a) {
+    if (!a.scanned) pillText(a.name, a.x, a.y + a.radius + 14, 12, PALETTE.muted, 'center', 500);
+    else pillText(`✓ ${a.name}`, a.x, a.y + a.radius + 14, 12, PALETTE.gold, 'center', 600);
   }
 
   function drawRoute(state) {
@@ -246,25 +276,34 @@ export function createRenderer(canvas) {
 
   function drawShip(state) {
     const ship = state.ship;
-    // Thrust trail: the drift you can see.
+    // Thrust trail: the drift you can see — long and bright so the ship's path
+    // reads even when the frame is shrunk.
     if (ship.trail.length > 1) {
       for (let i = 1; i < ship.trail.length; i += 1) {
-        ctx.strokeStyle = `rgba(142,241,255,${(i / ship.trail.length) * 0.5})`;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = `rgba(142,241,255,${(i / ship.trail.length) * 0.7})`;
+        ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(ship.trail[i - 1].x, ship.trail[i - 1].y);
         ctx.lineTo(ship.trail[i].x, ship.trail[i].y);
         ctx.stroke();
       }
     }
+    // Soft glow around the ship so it never drowns in the star's glow.
+    const glow = ctx.createRadialGradient(ship.x, ship.y, 0, ship.x, ship.y, 34);
+    glow.addColorStop(0, 'rgba(142,241,255,0.28)');
+    glow.addColorStop(1, 'rgba(142,241,255,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(ship.x, ship.y, 34, 0, Math.PI * 2);
+    ctx.fill();
     ctx.save();
     ctx.translate(ship.x, ship.y);
     ctx.rotate(ship.angle);
-    // Drawn 1.3x its collision size so the ship reads at a glance, even when the
+    // Drawn 2.0x its collision size so the ship reads at a glance, even when the
     // frame is shrunk: a bright silhouette, a flame and a trail.
-    ctx.scale(1.3, 1.3);
+    ctx.scale(2.0, 2.0);
     if (ship.thrusting) {
-      const flick = 14 + Math.random() * 8;
+      const flick = ship.boosting ? 26 + Math.random() * 10 : 14 + Math.random() * 8;
       const flame = ctx.createLinearGradient(-10, 0, -10 - flick, 0);
       flame.addColorStop(0, '#ffd27a');
       flame.addColorStop(1, 'rgba(255,90,60,0)');
@@ -308,7 +347,7 @@ export function createRenderer(canvas) {
     ctx.beginPath();
     ctx.arc(b.x, b.y, b.radius + 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * scan.progress);
     ctx.stroke();
-    text(`SCANNING ${Math.floor(scan.progress * 100)}%`, b.x, b.y + b.radius + 30, 14, PALETTE.scanRing, 'center', 800);
+    pillText(`SCANNING ${Math.floor(scan.progress * 100)}%`, b.x, b.y + b.radius + 30, 14, PALETTE.scanRing, 'center', 800);
   }
 
   const SCAN_RANGE_RING = 62;
@@ -338,10 +377,11 @@ export function createRenderer(canvas) {
     text(`SURVEYED ${state.surveyed}/7`, 1150, 40, 15, PALETTE.text, 'left', 700);
     text(`ANOMALIES ${state.anomaliesFound}/5`, 1150, 66, 15, PALETTE.muted, 'left', 600);
 
-    // Top-centre: system name + current objective.
+    // Top-centre: system name + current objective, each on its own pill so
+    // they stay readable even when a planet's orbit carries it behind them.
     const next = world.nearestUnscanned();
-    text(state.system.name, 640, 34, 20, PALETTE.text, 'center', 800);
-    text(next ? `Objective: scan ${next.body.name}` : 'All planets surveyed', 640, 58, 15, PALETTE.gold, 'center', 600);
+    pillText(state.system.name, 640, 34, 20, PALETTE.text, 'center', 800);
+    pillText(next ? `Objective: scan ${next.body.name}` : 'All planets surveyed', 640, 58, 15, PALETTE.gold, 'center', 600);
 
     // Bottom-left: discovery log, last 3 lines.
     panel(18, 606, 520, 96, 'rgba(11,18,32,0.82)');
@@ -357,24 +397,24 @@ export function createRenderer(canvas) {
     const mx = 1280 - 18 - mw;
     const my = 720 - 18 - mh;
     panel(mx - 8, my - 8, mw + 16, mh + 16, 'rgba(11,18,32,0.82)');
-    const k = mw / 560;
+    const k = mw / 640;
     const cx = mx + mw / 2;
     const cy = my + mh / 2;
     ctx.fillStyle = state.system.starColor;
     ctx.beginPath();
-    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 5, 0, Math.PI * 2);
     ctx.fill();
     for (const p of world.planets()) {
       const px = cx + (p.x - STAR.x) * k;
       const py = cy + (p.y - STAR.y) * k;
-      ctx.fillStyle = p.scanned ? p.color : 'rgba(200,210,230,0.55)';
+      ctx.fillStyle = p.scanned ? p.color : 'rgba(220,228,245,0.85)';
       ctx.beginPath();
-      ctx.arc(px, py, p.scanned ? 3.5 : 2.5, 0, Math.PI * 2);
+      ctx.arc(px, py, p.scanned ? 4.5 : 3.5, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(cx + (state.ship.x - STAR.x) * k, cy + (state.ship.y - STAR.y) * k, 3, 0, Math.PI * 2);
+    ctx.arc(cx + (state.ship.x - STAR.x) * k, cy + (state.ship.y - STAR.y) * k, 4, 0, Math.PI * 2);
     ctx.fill();
 
     // Rules, one line, bottom centre.
@@ -390,14 +430,21 @@ export function createRenderer(canvas) {
     ctx.shadowColor = PALETTE.gold;
     ctx.shadowBlur = 24;
     ctx.fillStyle = state.banner.startsWith('NOVA') ? PALETTE.danger : PALETTE.gold;
-    ctx.fillText(state.banner, 640, 300);
+    ctx.fillText(state.banner, 640, 240);
     ctx.shadowBlur = 0;
-    text(state.bannerSub, 640, 330, 18, PALETTE.text, 'center', 600);
+    // A dark pill behind the sub-line so it reads over the star's glow.
+    ctx.font = `600 18px ${FONT}`;
+    const w = ctx.measureText(state.bannerSub).width;
+    ctx.fillStyle = 'rgba(5,7,15,0.72)';
+    ctx.beginPath();
+    ctx.roundRect(640 - w / 2 - 12, 272 - 18 - 6, w + 24, 18 + 12, 8);
+    ctx.fill();
+    text(state.bannerSub, 640, 272, 18, PALETTE.text, 'center', 600);
     ctx.globalAlpha = 1;
   }
 
   function drawTitle(state, best) {
-    ctx.fillStyle = 'rgba(5,7,15,0.72)';
+    ctx.fillStyle = 'rgba(5,7,15,0.85)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
     buttons = { systems: [], modes: [], start: null, again: null, title: null };
     text('NOVA SURVEY', 640, 108, 72, PALETTE.text, 'center', 900);
@@ -405,11 +452,11 @@ export function createRenderer(canvas) {
     text('Every scan costs fuel. Every discovery pays the next jump.', 640, 172, 17, PALETTE.muted, 'center', 500);
     text('Arrows / WASD fly · Space boost · E scan · Down brake · P pause · R restart', 640, 196, 15, PALETTE.muted, 'center', 500);
 
-    // System cards.
+    // System cards, four across.
     SYSTEMS.forEach((sys, i) => {
-      const x = 190 + i * 320;
+      const x = 20 + i * 313;
       const y = 232;
-      const w = 300;
+      const w = 301;
       const h = 132;
       const selected = state.systemIndex === i;
       panel(x, y, w, h, selected ? '#16233d' : PALETTE.panel, selected ? PALETTE.gold : PALETTE.panelEdge);
@@ -418,7 +465,7 @@ export function createRenderer(canvas) {
       ctx.arc(x + 28, y + 30, 12, 0, Math.PI * 2);
       ctx.fill();
       text(sys.name, x + 50, y + 36, 22, PALETTE.text, 'left', 800);
-      text('7 planets · 5 anomalies · 12 discoveries', x + 20, y + 66, 14, PALETTE.muted, 'left', 500);
+      text('7 planets · 5 anomalies · 16 discoveries', x + 20, y + 66, 14, PALETTE.muted, 'left', 500);
       wrapLines(sys.nova, 38).forEach((line, li) => {
         text(line, x + 20, y + 92 + li * 17, 13, PALETTE.muted, 'left', 500);
       });
@@ -504,13 +551,23 @@ export function createRenderer(canvas) {
     },
     draw(world, screen, best) {
       const state = world.state;
+      // On the title screen the map shows behind the menu with its labels hidden,
+      // so no planet name bleeds through the title text.
+      const showLabels = screen !== SCREEN_TITLE;
       begin();
       drawStarfield(state);
       drawOrbitRings(state);
+      // Bodies first, labels second: a label is never covered by a body drawn
+      // after it (the R1 "Pale Choir" case).
       drawStar(state);
       drawRoute(state);
       for (const a of world.anomalies()) drawAnomaly(a, state);
       for (const p of world.planets()) drawPlanet(p, state);
+      if (showLabels) {
+        drawStarLabel(state);
+        for (const a of world.anomalies()) drawAnomalyLabel(a);
+        for (const p of world.planets()) drawPlanetLabel(p);
+      }
       drawShip(state);
       drawScan(state, world);
       if (screen === SCREEN_TITLE) {

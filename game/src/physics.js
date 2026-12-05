@@ -72,7 +72,7 @@ export function stepShip(ship, drive, fuel, dt) {
   if (ship.y > 720 - margin) { ship.y = 720 - margin; ship.vy = -Math.abs(ship.vy) * 0.5; }
   ship.speed = shipSpeed(ship);
   ship.trail.push({ x: ship.x, y: ship.y });
-  if (ship.trail.length > 26) ship.trail.shift();
+  if (ship.trail.length > 40) ship.trail.shift();
   return burned;
 }
 

@@ -15,38 +15,48 @@ export const STAR = { x: 640, y: 365 };
  *  sensible route surveys all 7 planets in well under half of it. */
 export const NOVA_SECONDS = 300;
 
+/** Orbits are drawn and flown wider than the data's radii, so a survey takes
+ *  longer and the route reads as a real journey across the system. 1.2 keeps
+ *  the top of the widest orbit clear of the HUD band at the top of the frame. */
+export const ORBIT_SCALE = 1.2;
+
 /** Countdown before the launch, in seconds. */
 export const COUNTDOWN = 2;
 
-/** Ship handling. */
+/** Ship handling. v2: a heavier ship — slower cruise and softer thrust, so the
+ *  legs between planets take real time and the route matters. */
 export const SHIP = {
-  thrust: 320, // world units per second squared
+  thrust: 220, // world units per second squared
   turn: 3.4, // radians per second
   drag: 1.1, // velocity decay per second (drift fades in about a second)
   brake: 380, // retro-thrust while holding Down/S
   boostThrust: 2.2, // thrust multiplier while boosting
-  maxSpeed: 320,
+  maxSpeed: 200,
   radius: 13,
 };
 
-/** Fuel: the bet on every decision. */
+/** Fuel: the bet on every decision. v2 retune: thrust costs more, a discovery
+ *  pays back less, so the fuel gauge actually moves across a survey and the
+ *  route — not the refund — decides whether you make it home. */
 export const FUEL = {
   start: 100,
   max: 100,
-  thrustDrain: 2.2, // per second while thrusting
+  thrustDrain: 6.0, // per second while thrusting
   boostDrain: 5.0, // extra per second while boosting
-  scanCost: 6, // paid when a planet scan completes
+  scanCost: 8, // paid when a planet scan completes
   anomalyCost: 4, // paid when an anomaly scan completes
-  discoveryRefund: 14, // fuel a planet discovery pays back
+  discoveryRefund: 10, // fuel a planet discovery pays back
   anomalyRefund: 7, // fuel an anomaly discovery pays back
   scoopRate: 4, // fuel per second while scooping near the star
   scoopRange: 130, // distance from the star centre where scooping works
   emergencyThrust: 0.3, // thrust fraction available at 0 fuel, so the ship is never stranded
 };
 
-/** Scanning: hold still-ish inside a planet's scan ring and press E. */
+/** Scanning: hold still-ish inside a planet's scan ring and press E. v2: a
+ *  planet scan takes eight seconds — long enough to feel like work, short
+ *  enough to hold. */
 export const SCAN = {
-  planetSeconds: 2.5,
+  planetSeconds: 8.0,
   anomalySeconds: 1.8,
   range: 62, // extra reach beyond a body's radius
   holdSpeed: 70, // the ship must be slower than this to hold a scan

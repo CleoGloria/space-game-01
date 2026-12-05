@@ -1,6 +1,6 @@
-// The three star systems: every planet and anomaly is hand-placed, so the map is
-// the same every visit and a route can be learned. 3 systems, 21 planets, 15
-// anomalies = 36 sites, 12 discovery kinds. Each planet carries one named discovery;
+// The four star systems: every planet and anomaly is hand-placed, so the map is
+// the same every visit and a route can be learned. 4 systems, 28 planets, 20
+// anomalies = 48 sites, 16 discovery kinds. Each planet carries one named discovery;
 // scanning it is what pays for the next jump.
 
 /** The 12 discovery kinds a planet can hold, with the samples each one is worth. */
@@ -17,15 +17,21 @@ export const DISCOVERIES = {
   'Ancient Relay': { samples: 55, blurb: 'a relay repeating one word, over and over' },
   'Void Bloom': { samples: 65, blurb: 'a bloom that drinks light and gives back colour' },
   'Ion Core': { samples: 35, blurb: 'a core of chained lightning, barely contained' },
+  'Quantum Bloom': { samples: 60, blurb: 'a bloom that flickers in and out of this moment' },
+  'Frozen Choir': { samples: 50, blurb: 'a choir of ice, singing one frozen note' },
+  'Magnetar Shard': { samples: 45, blurb: 'a shard of a dead magnetar, still pulling' },
+  'Echo Garden': { samples: 55, blurb: 'a garden grown from someone else’s echoes' },
 };
 
-/** The 5 discovery kinds an anomaly can hold. */
+/** The 7 discovery kinds an anomaly can hold. */
 export const ANOMALY_FINDS = {
   'Asteroid Cache': { samples: 25, blurb: 'a cache tucked between the rocks' },
   'Comet Tail': { samples: 30, blurb: 'a comet tail, thick with frozen dust' },
   'Wreck Salvage': { samples: 35, blurb: 'a wreck worth cutting open' },
   'Ion Pocket': { samples: 20, blurb: 'a pocket of ionised gas, crackling' },
   'Signal Echo': { samples: 40, blurb: 'an echo of a signal nobody sent' },
+  'Data Ghost': { samples: 35, blurb: 'a ghost in the data, still answering' },
+  'Star Seed': { samples: 45, blurb: 'a seed of a star that never got to burn' },
 };
 
 /**
@@ -103,7 +109,31 @@ export const SYSTEMS = [
       { name: 'Rust Belt', kind: 'asteroids', orbit: 178, angle: 3.6, radius: 16, color: '#a89880', find: 'Asteroid Cache' },
       { name: 'Comet Ashfall', kind: 'comet', orbit: 208, angle: 0.7, radius: 11, color: '#9fe0e8', find: 'Comet Tail' },
       { name: 'Ember Squall', kind: 'storm', orbit: 232, angle: 4.4, radius: 14, color: '#e8a04c', find: 'Ion Pocket' },
-      { name: 'Lantern Echo', kind: 'beacon', orbit: 255, angle: 2.7, radius: 10, color: '#f2c94c', find: 'Signal Echo' },
+      { name: 'Lantern Echo', kind: 'beacon', orbit: 255, angle: 2.7, radius: 10, color: '#f2c94c', find: 'Star Seed' },
+    ],
+  },
+  {
+    id: 'hollow-reach',
+    name: 'Hollow Reach',
+    star: 'Hollow',
+    starColor: '#e8f2ff',
+    starGlow: '#cfe0ff',
+    nova: 'The white dwarf Hollow is fading to black. Chart it before the light goes out.',
+    planets: [
+      { name: 'Whitefall', orbit: 100, angle: 0.6, radius: 20, color: '#e8f2ff', dark: '#7a8ab0', ring: false, discovery: 'Quantum Bloom' },
+      { name: 'Pale Ember', orbit: 132, angle: 1.7, radius: 22, color: '#d8c8f0', dark: '#5a4a78', ring: true, ringColor: '#efe8ff', discovery: 'Frozen Choir' },
+      { name: 'Ghostlight', orbit: 162, angle: 2.6, radius: 19, color: '#a8d8e8', dark: '#3e6a80', ring: false, discovery: 'Magnetar Shard' },
+      { name: 'Hollow Crown', orbit: 195, angle: 3.5, radius: 28, color: '#f2e2a0', dark: '#8a6a22', ring: true, ringColor: '#fff2b8', discovery: 'Echo Garden' },
+      { name: 'Dim Choir', orbit: 220, angle: 4.4, radius: 21, color: '#8a9ab0', dark: '#3e4a5a', ring: false, discovery: 'Crystal Field' },
+      { name: 'Wraith Reef', orbit: 245, angle: 5.2, radius: 18, color: '#c8a0d8', dark: '#5a3a68', ring: false, discovery: 'Void Bloom' },
+      { name: 'Last Candle', orbit: 262, angle: 0.1, radius: 23, color: '#ffd27a', dark: '#8a5a22', ring: false, discovery: 'Relic Beacon' },
+    ],
+    anomalies: [
+      { name: 'Crown Wreck', kind: 'derelict', orbit: 145, angle: 1.1, radius: 12, color: '#c8ccd8', find: 'Wreck Salvage' },
+      { name: 'Pale Belt', kind: 'asteroids', orbit: 180, angle: 3.0, radius: 16, color: '#a89880', find: 'Asteroid Cache' },
+      { name: 'Comet Whitestar', kind: 'comet', orbit: 210, angle: 4.9, radius: 11, color: '#9fe0e8', find: 'Comet Tail' },
+      { name: 'Quiet Storm', kind: 'storm', orbit: 232, angle: 2.2, radius: 14, color: '#e8c04c', find: 'Ion Pocket' },
+      { name: 'Hollow Signal', kind: 'beacon', orbit: 255, angle: 5.6, radius: 10, color: '#f2c94c', find: 'Data Ghost' },
     ],
   },
 ];

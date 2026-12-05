@@ -2,7 +2,7 @@
 // log, the nova timer and the results. The renderer only reads this state; the
 // autopilot only steers the ship and presses scan.
 
-import { BANNER_SECONDS, COUNTDOWN, FUEL, NOVA_SECONDS, SCAN, STAR, STEP } from './config.js';
+import { BANNER_SECONDS, COUNTDOWN, FUEL, NOVA_SECONDS, ORBIT_SCALE, SCAN, STAR, STEP } from './config.js';
 import { ANOMALY_FINDS, DISCOVERIES, SYSTEMS, rankFor } from './systems.js';
 import { createShip, distanceTo, inScanRange, inScoopRange, stepShip } from './physics.js';
 
@@ -20,7 +20,8 @@ const ORBIT_SPEED = 0.008;
 
 function bodyPosition(body, time) {
   const angle = body.angle + time * ORBIT_SPEED * (body.orbit < 180 ? 1 : -1);
-  return { x: STAR.x + Math.cos(angle) * body.orbit, y: STAR.y + Math.sin(angle) * body.orbit * 0.92 };
+  const orbit = body.orbit * ORBIT_SCALE;
+  return { x: STAR.x + Math.cos(angle) * orbit, y: STAR.y + Math.sin(angle) * orbit * 0.92 };
 }
 
 export function createWorld(random) {
@@ -104,6 +105,8 @@ export function createWorld(random) {
     if (complete && state.mode === 'survey' && state.time < 180) grantFeat('SWIFT SURVEY — done in under 3 minutes');
     if (state.anomaliesFound >= 2) grantFeat('ANOMALY HUNTER — 2+ anomalies charted');
     if (state.discoveries >= 1) grantFeat('FIRST LIGHT — first discovery logged');
+    if (complete && state.system.id === 'hollow-reach') grantFeat('HOLLOW LIGHT — charted the white dwarf');
+    if (state.samples >= 450) grantFeat('SAMPLE HAUL — 450+ samples banked');
     state.result = {
       complete,
       reason,
@@ -138,7 +141,7 @@ export function createWorld(random) {
       state.route.push({ x: body.x, y: body.y });
       addLog(`Found: ${body.discovery} on ${body.name} — +${find.samples} samples, +${FUEL.discoveryRefund - FUEL.scanCost} fuel`);
       state.banner = 'DISCOVERY!';
-      state.bannerSub = `${body.discovery} on ${body.name} — ${find.blurb}`;
+      state.bannerSub = `${body.discovery} on ${body.name}`;
       state.bannerTime = BANNER_SECONDS;
       state.scanFlash = 1;
       events |= EVENT_DISCOVERY;
@@ -151,7 +154,7 @@ export function createWorld(random) {
       state.discoveries += 1;
       addLog(`Found: ${body.find} at ${body.name} — +${find.samples} samples, +${FUEL.anomalyRefund - FUEL.anomalyCost} fuel`);
       state.banner = 'DISCOVERY!';
-      state.bannerSub = `${body.find} at ${body.name} — ${find.blurb}`;
+      state.bannerSub = `${body.find} at ${body.name}`;
       state.bannerTime = BANNER_SECONDS;
       state.scanFlash = 1;
       events |= EVENT_DISCOVERY;

@@ -59,8 +59,11 @@ function flyClean(world, seconds) {
       drive.steer = Math.max(-1, Math.min(1, facing * 2.4));
       // Burn toward the planet, then brake into a hold just outside its scan
       // ring, so the frame catches the ship beside the planet, not on top of it.
-      if (dist > 110 && Math.abs(facing) < 0.5) drive.throttle = 1;
-      else if (dist <= 110 && ship.speed > 40) drive.braking = true;
+      // Boost on the long leg so the frame catches the ship mid-boost, flame up.
+      if (dist > 110 && Math.abs(facing) < 0.5) {
+        drive.throttle = 1;
+        drive.boost = dist > 200;
+      } else if (dist <= 110 && ship.speed > 40) drive.braking = true;
       else if (dist > 60) drive.throttle = 0.4;
     }
     world.step(STEP, drive);
@@ -82,12 +85,15 @@ export function stageShot(name, world) {
     return { screen: SCREEN_TITLE };
   }
   if (name === 'hero') {
-    // Mid-flight with the log already grown: three planets surveyed, samples
-    // banked, then a clean burn toward the fourth so the DISCOVERY! banner has
-    // died out and the frame catches the ship mid-thrust with its trail.
+    // Mid-flight with the log already grown and the stakes showing: six planets
+    // surveyed, samples banked, fuel half gone and the nova thin — then a clean
+    // burn toward the last planet so the DISCOVERY! banner has died out and the
+    // frame catches the ship mid-boost with its trail.
     world.reset(0, 'survey');
     runCountdown(world);
-    flyUntil(world, (w) => w.state.surveyed >= 3, 240);
+    flyUntil(world, (w) => w.state.surveyed >= 6, 240);
+    world.state.fuel = 55;
+    world.state.novaLeft = 140;
     flyClean(world, 3.2);
     return { screen: SCREEN_PLAY };
   }
