@@ -30,18 +30,29 @@ up to Master Cartographer.
 - **Fuel is the bet:** thrusting and boosting burn fuel; a discovery pays more fuel
   back than its scan cost. Run dry and the emergency reserve still crawls at 30%
   thrust — the ship is never stranded. Park near the star to solar-scoop fuel.
-- **Modes:** Survey (nova in 5:00 — a sensible route finishes with time to spare)
-  and Free Drift (no timer, no nova).
+- **Rover (the second mode):** fly into a planet's scan ring and press **L**
+  (or click LAND) to touch down. Drive the rover with Arrows / WASD across the
+  planet's surface — craters, rocks, sunlight patches — and hold **E** on a gold
+  site to drill a sample (+25 each). All 3 sites survey the planet from the
+  ground, the same as an orbit scan. The rover runs on a battery: driving drains
+  it, standing in sunlight recharges it, and at zero it crawls on emergency
+  power so it can always limp back to the sun. Press **Q** (or RETURN TO ORBIT)
+  to lift off — landing and liftoff each cost 5 ship fuel, and the nova clock
+  keeps running on the surface, so a landing spends time as well as fuel.
 - **Systems:** Veyl-9 (red giant), Kessar Drift (blue-white star), Marrow Deep
   (orange dwarf), Hollow Reach (white dwarf), Cinderfall (ember dwarf), Vesper
   Deep (pulsar) — each with 7 named planets and 5 anomalies, all original.
   Each system has one giant ringed planet anchoring the map. The title screen
   shows which systems are charted and which are still uncharted; the results
   screen shows the same strip.
-- **Results:** planets surveyed, anomalies charted, samples, time used, nova time
-  left, fuel left, survey rank and feats (Full House, Fuel Miser, Swift Survey,
-  Anomaly Hunter, First Light, Hollow Light, Cinderlight, Vesper Light,
-  Slingshot Saver, Sample Haul).
+- **Modes:** Survey (nova in 5:00 — a sensible route finishes with time to spare)
+  and Free Drift (no timer, no nova). Two ways to chart a world: scan it from
+  orbit, or land the rover and drill its samples.
+- **Results:** planets surveyed, anomalies charted, samples, rover samples,
+  planets surveyed by rover, time used, nova time left, fuel left, survey rank
+  and feats (Full House, Fuel Miser, Swift Survey, Anomaly Hunter, First Light,
+  Hollow Light, Cinderlight, Vesper Light, Slingshot Saver, Sample Haul, Rover
+  Surveyor, Ground Crew).
 - **Sound:** WebAudio synth — thruster hum, scan sweep, discovery chime, nova
   warning, finish fanfare. M mutes. No audio files, no network requests at all.
 
@@ -58,20 +69,22 @@ node serve.ts   # from the repo root, serves http://localhost:8080
 - `main.ts` — hands the entry in: copies `game/` + `screenshots/` to `/output`
   and writes `/output/dossier.json` with the vendored make.fun library.
 - `game/index.html` — the page and canvas.
-- `game/src/` — one job per file: `config` (tuning + palette + route), `systems` (the 6
+- `game/src/` — one job per file: `config` (tuning + palette + route + rover), `systems` (the 6
   systems, 42 planets, 30 anomalies, 24 discoveries), `physics` (thrust/drift,
   scan range, route multipliers), `world` (phases, scanning, discoveries, log,
-  results, feats, route mode), `ai` (autopilot, picks the route per leg),
-  `render` (canvas, HUD, route card, minimap, screens, progression strip),
+  results, feats, route mode, landing/return), `rover` (surface generation,
+  rover driving, battery/sunlight, surface autopilot), `ai` (orbit autopilot,
+  picks the route per leg),
+  `render` (canvas, HUD, route card, minimap, screens, progression strip, surface),
   `input` (keyboard + mouse), `audio` (WebAudio synth), `shots` (screenshot scenes),
   `main` (boot/loop), `random` (seeded RNG).
 - `screenshots/` — 4 real renders of the game's own code, 1280×720 JPEG:
   `1-start.jpg` (title + full system map + rules + six system cards),
   `2-hero.jpg` (mid-flight: ship + planets + samples + discovery log + ROUTE
-  card in one frame, staged 6/7 surveyed with fuel 43 and nova 02:17),
-  `3-discovery.jpg`
-  (DISCOVERY! banner + newly scanned planet lit + thin nova timer),
-  `4-results.jpg` (SURVEY COMPLETE, 7/7, samples, time left, rank).
+  card in one frame, staged 5/7 orbit + 1 rover-surveyed with fuel 55 and nova 02:20),
+  `3-rover.jpg`
+  (SURFACE COMPLETE! banner + rover on the ground + battery + RETURN TO ORBIT card),
+  `4-results.jpg` (SURVEY COMPLETE, 7/7, samples, rover samples, time left, rank).
 - `shots.json` — the scenes behind the screenshots (`?shot=` + seed).
 - `vendor/makefun-game.ts` — the kit's copy, unchanged.
 - `LICENSE` — MIT.

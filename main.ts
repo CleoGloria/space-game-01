@@ -5,9 +5,11 @@
 // from beside this file to /output and writes /output/dossier.json, the summary the
 // judge reads, with the vendored make.fun library.
 // The game: a top-down space exploration game — 6 star systems, 42 planets, 30
-// anomalies, 24 discoveries. Fly a survey ship with thrust and drift, scan planets
-// before the nova timer runs out (every scan costs fuel, every discovery pays the
-// next jump), and finish the survey for a rank. Its 4 screenshots are in
+// anomalies, 24 discoveries, two modes. Fly a survey ship with thrust and drift,
+// scan planets before the nova timer runs out (every scan costs fuel, every
+// discovery pays the next jump), or land the rover on a planet's surface and
+// collect its three sample sites — a rover survey counts the same as an orbit
+// scan — then finish the survey for a rank. Its 4 screenshots are in
 // screenshots/ (the first by name is the cover); run it with the steps below.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
