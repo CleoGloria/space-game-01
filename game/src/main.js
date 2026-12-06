@@ -9,7 +9,7 @@
 import { BEST_KEY, COUNTDOWN, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createWorld, EVENT_DISCOVERY, EVENT_FINISH, EVENT_GO, EVENT_NOVA_WARNING, PHASE_COUNTDOWN, PHASE_OVER, PHASE_PLAYING } from './world.js';
-import { ACTION_CONFIRM, ACTION_MUTE, ACTION_PAUSE, ACTION_RESTART, ACTION_ROUTE, ACTION_SCAN, createInput } from './input.js';
+import { ACTION_CONFIRM, ACTION_LAND, ACTION_MUTE, ACTION_PAUSE, ACTION_RESTART, ACTION_ROUTE, ACTION_SCAN, createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 import { stageShot } from './shots.js';
@@ -158,15 +158,43 @@ function runGame() {
       } else if (actions & ACTION_RESTART) {
         startSurvey();
       } else if (actions & ACTION_ROUTE) {
-        world.toggleRoute();
-        announce(world.state.routeMode === 'burn' ? 'Route: BURN — fast, thirsty.' : 'Route: SLINGSHOT — slow, thrifty.');
-      }
-      // A click on the ROUTE card flips the route the same way Q does.
-      if (click) {
-        const route = renderer.getButtons().route;
-        if (route && clickHits(route, click)) {
+        // Q means two things: on the surface it lifts the rover back to orbit,
+        // in orbit it flips the route decision.
+        if (world.state.layer === 'surface') {
+          const ev = world.returnToOrbit();
+          if (ev & EVENT_FINISH) audio.finish();
+          else if (ev & EVENT_DISCOVERY) audio.discovery();
+          announce(world.state.layer === 'orbit' ? 'Back in orbit.' : 'Still on the surface.');
+        } else {
           world.toggleRoute();
           announce(world.state.routeMode === 'burn' ? 'Route: BURN — fast, thirsty.' : 'Route: SLINGSHOT — slow, thrifty.');
+        }
+      } else if (actions & ACTION_LAND) {
+        if (world.land()) {
+          audio.touchdown();
+          announce(`Landed the rover on ${world.state.surface.planetName}. Collect 3 samples, then return (Q).`);
+        }
+      }
+      // Clicks on the LAND pill (orbit) and the RETURN card (surface) do the
+      // same jobs as L and Q.
+      if (click) {
+        const b = renderer.getButtons();
+        if (world.state.layer === 'surface' && b.returnBtn && clickHits(b.returnBtn, click)) {
+          const ev = world.returnToOrbit();
+          if (ev & EVENT_FINISH) audio.finish();
+          else if (ev & EVENT_DISCOVERY) audio.discovery();
+          announce(world.state.layer === 'orbit' ? 'Back in orbit.' : 'Still on the surface.');
+        } else if (world.state.layer === 'orbit' && b.land && clickHits(b.land, click)) {
+          if (world.land()) {
+            audio.touchdown();
+            announce(`Landed the rover on ${world.state.surface.planetName}. Collect 3 samples, then return (Q).`);
+          }
+        } else if (world.state.layer === 'orbit') {
+          const route = b.route;
+          if (route && clickHits(route, click)) {
+            world.toggleRoute();
+            announce(world.state.routeMode === 'burn' ? 'Route: BURN — fast, thirsty.' : 'Route: SLINGSHOT — slow, thrifty.');
+          }
         }
       }
     } else if (screen === SCREEN_PAUSED) {
@@ -216,11 +244,17 @@ function runGame() {
     } else {
       accumulator = 0;
     }
-    const ship = world.state.ship;
+    // The thruster hum follows whatever is moving: the ship in orbit, the rover
+    // on the surface; the scan sweep rises while a scan or a drill runs.
+    const onSurface = world.state.layer === 'surface' && world.state.surface;
+    const mover = onSurface ? world.state.surface.rover : world.state.ship;
+    const collecting = onSurface && world.state.surface.collecting
+      ? world.state.surface.collecting.progress
+      : 0;
     audio.update(
-      ship ? Math.min(1, ship.speed / 320) : 0,
-      ship ? ship.thrusting : false,
-      world.state.scanning ? world.state.scanning.progress : 0,
+      mover ? Math.min(1, mover.speed / 320) : 0,
+      mover ? (onSurface ? mover.moving : mover.thrusting) : false,
+      world.state.scanning ? world.state.scanning.progress : collecting,
     );
     renderer.draw(world, screen, best);
     if (world.state.phase === PHASE_OVER && screen === SCREEN_PLAY) finishSurvey();

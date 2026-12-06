@@ -4,7 +4,7 @@
 // the nova timer under it, SAMPLES and SURVEYED big top-right, the objective
 // top-centre, the discovery log bottom-left and a minimap bottom-right.
 
-import { FIELD, FONT, ORBIT_SCALE, PALETTE, ROUTE, STAR } from './config.js';
+import { FIELD, FONT, ORBIT_SCALE, PALETTE, ROUTE, ROVER, STAR } from './config.js';
 import { SYSTEMS } from './systems.js';
 
 export const SCREEN_TITLE = 'title';
@@ -22,7 +22,7 @@ export function createRenderer(canvas) {
   let scale = 1;
   let ox = 0;
   let oy = 0;
-  let buttons = { systems: [], modes: [], start: null, again: null, title: null, route: null };
+  let buttons = { systems: [], modes: [], start: null, again: null, title: null, route: null, land: null, returnBtn: null };
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
@@ -352,7 +352,238 @@ export function createRenderer(canvas) {
 
   const SCAN_RANGE_RING = 62;
 
+  // ---- The surface rover mode: ground, sites, lander, rover ----
+
+  function drawSurface(state, world) {
+    const surface = state.surface;
+    const rover = surface.rover;
+    // Ground: the planet's own dark, deepened toward the edges.
+    const ground = ctx.createRadialGradient(640, 360, 60, 640, 360, 760);
+    ground.addColorStop(0, surface.planetDark);
+    ground.addColorStop(1, '#05070f');
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    // Sunlight patches: the battery's recharge, bright and unmistakable.
+    for (const patch of surface.sun) {
+      const g = ctx.createRadialGradient(patch.x, patch.y, 0, patch.x, patch.y, patch.rx);
+      g.addColorStop(0, 'rgba(242,201,76,0.34)');
+      g.addColorStop(1, 'rgba(242,201,76,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(patch.x, patch.y, patch.rx, patch.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Craters: dark bowls with a lit rim.
+    for (const c of surface.craters) {
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(238,243,255,0.18)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.r, Math.PI * 1.1, Math.PI * 1.7);
+      ctx.stroke();
+    }
+    // Rocks: solid, grey, the rover slides around them.
+    for (const rock of surface.rocks) {
+      ctx.fillStyle = '#5a6272';
+      ctx.beginPath();
+      ctx.arc(rock.x, rock.y, rock.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(238,243,255,0.25)';
+      ctx.beginPath();
+      ctx.arc(rock.x - rock.r * 0.3, rock.y - rock.r * 0.35, rock.r * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // The lander: a pad with legs and a blinking beacon — home base.
+    const lander = surface.lander;
+    ctx.strokeStyle = '#c8ccd8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(lander.x - 22, lander.y + 14);
+    ctx.lineTo(lander.x - 12, lander.y - 6);
+    ctx.moveTo(lander.x + 22, lander.y + 14);
+    ctx.lineTo(lander.x + 12, lander.y - 6);
+    ctx.stroke();
+    ctx.fillStyle = '#8a94a8';
+    ctx.beginPath();
+    ctx.ellipse(lander.x, lander.y, 24, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const blink = 0.5 + 0.5 * Math.sin(state.time * 4);
+    ctx.fillStyle = `rgba(255,90,78,${0.4 + 0.6 * blink})`;
+    ctx.beginPath();
+    ctx.arc(lander.x, lander.y - 14, 4, 0, Math.PI * 2);
+    ctx.fill();
+    pillText('LANDER', lander.x, lander.y + 34, 12, PALETTE.muted, 'center', 600);
+    // Sample sites: gold diamonds, checked when collected.
+    for (const site of surface.sites) {
+      ctx.save();
+      ctx.translate(site.x, site.y);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = site.collected ? 'rgba(88,201,107,0.9)' : PALETTE.gold;
+      const s = site.collected ? 8 : 10 + 2 * Math.sin(state.time * 3);
+      ctx.fillRect(-s / 2, -s / 2, s, s);
+      ctx.restore();
+      if (site.collected) {
+        text('✓', site.x, site.y + 4, 12, '#10130f', 'center', 800);
+      } else {
+        pillText(site.name, site.x, site.y - 22, 13, PALETTE.text, 'center', 700);
+      }
+    }
+    // The collection drill: a progress ring around the site being worked.
+    if (surface.collecting) {
+      const site = surface.collecting.site;
+      ctx.strokeStyle = PALETTE.scanRing;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(site.x, site.y, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * surface.collecting.progress);
+      ctx.stroke();
+      pillText(`COLLECTING ${Math.floor(surface.collecting.progress * 100)}%`, site.x, site.y + 40, 13, PALETTE.scanRing, 'center', 800);
+    }
+    // Sunlight labels, one per patch.
+    for (const patch of surface.sun) {
+      pillText('SUNLIGHT', patch.x, patch.y - patch.ry - 6, 11, PALETTE.gold, 'center', 600);
+    }
+    // Rover trail, then the rover itself: a bright six-wheel buggy, big enough
+    // to read at a glance, with a headlight cone ahead of it.
+    if (rover.trail.length > 1) {
+      for (let i = 1; i < rover.trail.length; i += 1) {
+        ctx.strokeStyle = `rgba(110,231,200,${(i / rover.trail.length) * 0.6})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(rover.trail[i - 1].x, rover.trail[i - 1].y);
+        ctx.lineTo(rover.trail[i].x, rover.trail[i].y);
+        ctx.stroke();
+      }
+    }
+    const glow = ctx.createRadialGradient(rover.x, rover.y, 0, rover.x, rover.y, 36);
+    glow.addColorStop(0, 'rgba(110,231,200,0.30)');
+    glow.addColorStop(1, 'rgba(110,231,200,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(rover.x, rover.y, 36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(rover.x, rover.y);
+    ctx.rotate(rover.angle);
+    ctx.fillStyle = 'rgba(255,240,180,0.16)';
+    ctx.beginPath();
+    ctx.moveTo(14, -8);
+    ctx.lineTo(58, -22);
+    ctx.lineTo(58, 22);
+    ctx.lineTo(14, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#1c2438';
+    for (const wy of [-13, 0, 13]) {
+      ctx.beginPath();
+      ctx.arc(-2, wy, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = PALETTE.samples;
+    ctx.beginPath();
+    ctx.roundRect(-14, -11, 30, 22, 5);
+    ctx.fill();
+    ctx.fillStyle = '#0b1220';
+    ctx.beginPath();
+    ctx.arc(8, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffd27a';
+    ctx.fillRect(16, -3, 4, 6);
+    ctx.restore();
+    pillText('ROVER', rover.x, rover.y - 28, 12, PALETTE.samples, 'center', 700);
+  }
+
+  function drawSurfaceHud(state, world) {
+    const surface = state.surface;
+    const rover = surface.rover;
+    // Top-left: ship FUEL small, rover BATTERY big — the battery is the fuel
+    // down here, so it gets the big number.
+    panel(18, 14, 250, 92, 'rgba(11,18,32,0.82)');
+    text('FUEL', 30, 32, 12, PALETTE.muted, 'left', 700);
+    text(`${Math.round(state.fuel)}`, 96, 32, 15, PALETTE.text, 'left', 700);
+    text('BATTERY', 30, 56, 14, PALETTE.muted, 'left', 700);
+    const batW = 150;
+    ctx.fillStyle = '#1c2438';
+    ctx.fillRect(96, 44, batW, 14);
+    ctx.fillStyle = rover.battery > 25 ? PALETTE.samples : PALETTE.danger;
+    ctx.fillRect(96, 44, batW * (rover.battery / 100), 14);
+    text(`${Math.round(rover.battery)}`, 30, 86, 24, rover.battery > 25 ? PALETTE.text : PALETTE.danger, 'left', 800);
+    text('/ 100', 76, 86, 14, PALETTE.muted, 'left', 600);
+    if (rover.battery <= 25) text('LOW BATTERY — find sunlight', 30, 104, 12, PALETTE.danger, 'left', 700);
+    else if (state.mode === 'survey') text(`NOVA IN ${fmtTime(state.novaLeft)}`, 30, 104, 13, state.novaLeft <= 60 ? PALETTE.danger : PALETTE.text, 'left', 800);
+    else text('FREE DRIFT — no nova', 30, 104, 13, PALETTE.samples, 'left', 700);
+
+    // Top-right: SAMPLES big, SURVEYED under it — same as orbit.
+    panel(1012, 14, 250, 92, 'rgba(11,18,32,0.82)');
+    text('SAMPLES', 1024, 40, 15, PALETTE.muted, 'left', 700);
+    text(`${state.samples}`, 1024, 66, 30, PALETTE.samples, 'left', 800);
+    text(`SURVEYED ${state.surveyed}/7`, 1150, 40, 15, PALETTE.text, 'left', 700);
+    text(`ROVER ${state.roverSamples}`, 1150, 66, 15, PALETTE.samples, 'left', 600);
+
+    // Top-centre: surface name + samples left to collect.
+    pillText(`SURFACE — ${surface.planetName}`, 640, 34, 20, PALETTE.text, 'center', 800);
+    pillText(`Collect samples ${surface.collectedCount}/${ROVER.sites} — E to drill`, 640, 58, 15, PALETTE.gold, 'center', 600);
+
+    // Bottom-left: discovery log, last 3 lines — same as orbit.
+    panel(18, 606, 520, 96, 'rgba(11,18,32,0.82)');
+    text('DISCOVERY LOG', 30, 628, 13, PALETTE.muted, 'left', 700);
+    const lines = state.log.length > 0 ? state.log : ['No discoveries yet — drive to a gold site and hold E.'];
+    lines.forEach((line, i) => {
+      text(line, 30, 652 + i * 18, 14, i === lines.length - 1 ? PALETTE.text : PALETTE.muted, 'left', i === lines.length - 1 ? 700 : 500);
+    });
+
+    // Bottom-right: surface map — sun patches, sites, lander, rover.
+    const mw = 170;
+    const mh = 100;
+    const mx = 1280 - 18 - mw;
+    const my = 720 - 18 - mh;
+    panel(mx - 8, my - 8, mw + 16, mh + 16, 'rgba(11,18,32,0.82)');
+    const kx = mw / 1280;
+    const ky = mh / 720;
+    for (const patch of surface.sun) {
+      ctx.fillStyle = 'rgba(242,201,76,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(mx + patch.x * kx, my + patch.y * ky, 8, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#c8ccd8';
+    ctx.fillRect(mx + surface.lander.x * kx - 3, my + surface.lander.y * ky - 3, 6, 6);
+    for (const site of surface.sites) {
+      ctx.fillStyle = site.collected ? PALETTE.ok : PALETTE.gold;
+      ctx.beginPath();
+      ctx.arc(mx + site.x * kx, my + site.y * ky, site.collected ? 3 : 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(mx + rover.x * kx, my + rover.y * ky, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rules, one line, bottom centre.
+    text('Drive the rover: sunlight recharges the battery, gold sites pay samples.', 640, 712, 13, PALETTE.muted, 'center', 500);
+
+    // RETURN card, bottom centre: the way back to orbit, with its cost.
+    const rx = 556;
+    const ry = 606;
+    const rw = 520;
+    const rh = 96;
+    panel(rx, ry, rw, rh, 'rgba(11,18,32,0.82)');
+    buttons.returnBtn = { x: rx, y: ry, w: rw, h: rh };
+    text(`RETURN TO ORBIT — ${surface.planetName}`, rx + 14, ry + 24, 15, PALETTE.muted, 'left', 700);
+    text(surface.collectedCount >= ROVER.sites
+      ? `All ${ROVER.sites} samples secured — this planet is surveyed`
+      : `${surface.collectedCount}/${ROVER.sites} samples — samples kept, planet not surveyed yet`, rx + 14, ry + 50, 14, surface.collectedCount >= ROVER.sites ? PALETTE.gold : PALETTE.text, 'left', 600);
+    text('Q or click to lift off — costs 5 fuel.', rx + rw / 2, ry + rh - 6, 11, PALETTE.muted, 'center', 500);
+  }
+
   function drawHud(state, world) {
+    // On the surface the rover HUD replaces the orbit HUD.
+    if (state.layer === 'surface' && state.surface) {
+      drawSurfaceHud(state, world);
+      return;
+    }
     // Top-left: FUEL big, nova timer under it.
     panel(18, 14, 250, 92, 'rgba(11,18,32,0.82)');
     text('FUEL', 30, 34, 14, PALETTE.muted, 'left', 700);
@@ -382,6 +613,27 @@ export function createRenderer(canvas) {
     const next = world.nearestUnscanned();
     pillText(state.system.name, 640, 34, 20, PALETTE.text, 'center', 800);
     pillText(next ? `Objective: scan ${next.body.name}` : 'All planets surveyed', 640, 58, 15, PALETTE.gold, 'center', 600);
+
+    // LAND pill: in scan range of an unscanned planet, the rover can go down.
+    const landable = world.landable();
+    if (landable) {
+      const label = `LAND ON ${landable.name} — press L (5 fuel)`;
+      ctx.font = `700 14px ${FONT}`;
+      const w = ctx.measureText(label).width;
+      const lx = 640 - w / 2 - 10;
+      const ly = 66;
+      ctx.fillStyle = 'rgba(16,36,26,0.88)';
+      ctx.strokeStyle = PALETTE.samples;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(lx, ly, w + 20, 26, 8);
+      ctx.fill();
+      ctx.stroke();
+      text(label, 640, ly + 18, 14, PALETTE.samples, 'center', 700);
+      buttons.land = { x: lx, y: ly, w: w + 20, h: 26 };
+    } else {
+      buttons.land = null;
+    }
 
     // Bottom-left: discovery log, last 3 lines.
     panel(18, 606, 520, 96, 'rgba(11,18,32,0.82)');
@@ -478,11 +730,12 @@ export function createRenderer(canvas) {
     const charted = SYSTEMS.filter((s) => (bestMap[s.id] || 0) > 0).length;
     ctx.fillStyle = 'rgba(5,7,15,0.85)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
-    buttons = { systems: [], modes: [], start: null, again: null, title: null, route: null };
+    buttons = { systems: [], modes: [], start: null, again: null, title: null, route: null, land: null, returnBtn: null };
     text('NOVA SURVEY', 640, 108, 72, PALETTE.text, 'center', 900);
     text('chart a dying star system before it blows', 640, 142, 22, PALETTE.gold, 'center', 600);
     text('Every scan costs fuel. Every discovery pays the next jump.', 640, 172, 17, PALETTE.muted, 'center', 500);
-    text('Arrows / WASD fly · Space boost · E scan · Q route · Down brake · P pause · R restart', 640, 196, 15, PALETTE.muted, 'center', 500);
+    text('Arrows / WASD fly · Space boost · E scan · L land the rover · Q route · Down brake · P pause · R restart', 640, 196, 15, PALETTE.muted, 'center', 500);
+    text('Two ways to chart a world: scan it from orbit, or land the rover and drill its samples.', 640, 216, 14, PALETTE.samples, 'center', 600);
 
     // System cards, three across and two down.
     SYSTEMS.forEach((sys, i) => {
@@ -564,7 +817,7 @@ export function createRenderer(canvas) {
     const bestMap = (best && typeof best === 'object') ? best : {};
     const charted = SYSTEMS.filter((s) => (bestMap[s.id] || 0) > 0).length;
     const r = state.result;
-    buttons = { systems: [], modes: [], start: null, again: null, title: null, route: null };
+    buttons = { systems: [], modes: [], start: null, again: null, title: null, route: null, land: null, returnBtn: null };
     ctx.fillStyle = 'rgba(5,7,15,0.78)';
     ctx.fillRect(0, 0, FIELD.width, FIELD.height);
     panel(290, 96, 700, 568, PALETTE.panel, PALETTE.panelEdge);
@@ -575,16 +828,18 @@ export function createRenderer(canvas) {
       ['Planets surveyed', `${r.surveyed} / 7`],
       ['Anomalies charted', `${r.anomalies} / 5`],
       ['Samples banked', `${r.samples}`],
+      ['Rover samples', `${state.roverSamples}`],
+      ['Planets surveyed by rover', `${state.roverSurveys}`],
       ['Time used', fmtTime(r.timeUsed)],
     ];
     if (r.timeLeft !== null) rows.push(['Nova time left', fmtTime(r.timeLeft)]);
     rows.push(['Fuel left', `${r.fuelLeft}`]);
     rows.forEach(([label, value], i) => {
-      const y = 242 + i * 30;
+      const y = 236 + i * 26;
       text(label, 360, y, 18, PALETTE.muted, 'left', 600);
       text(value, 920, y, 18, PALETTE.text, 'right', 700);
     });
-    const featsY = 242 + rows.length * 30 + 12;
+    const featsY = 236 + rows.length * 26 + 10;
     if (r.feats.length > 0) {
       text('Feats', 360, featsY, 15, PALETTE.gold, 'left', 700);
       const shown = r.feats.slice(0, 5);
@@ -631,6 +886,15 @@ export function createRenderer(canvas) {
       // so no planet name bleeds through the title text.
       const showLabels = screen !== SCREEN_TITLE;
       begin();
+      // On the surface the rover's ground replaces the star system entirely.
+      if (state.layer === 'surface' && state.surface) {
+        drawSurface(state, world);
+        drawHud(state, world);
+        drawBanner(state);
+        if (screen === SCREEN_PAUSED) drawPaused();
+        else if (screen === SCREEN_OVER) drawResults(state, best);
+        return;
+      }
       drawStarfield(state);
       drawOrbitRings(state);
       // Bodies first, labels second: a label is never covered by a body drawn

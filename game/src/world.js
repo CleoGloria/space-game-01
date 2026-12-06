@@ -2,9 +2,10 @@
 // log, the nova timer and the results. The renderer only reads this state; the
 // autopilot only steers the ship and presses scan.
 
-import { BANNER_SECONDS, COUNTDOWN, FUEL, NOVA_SECONDS, ORBIT_SCALE, ROUTE, SCAN, STAR, STEP } from './config.js';
+import { BANNER_SECONDS, COUNTDOWN, FUEL, NOVA_SECONDS, ORBIT_SCALE, ROUTE, ROVER, SCAN, STAR, STEP } from './config.js';
 import { ANOMALY_FINDS, DISCOVERIES, SYSTEMS, rankFor } from './systems.js';
 import { createShip, distanceTo, inScanRange, inScoopRange, stepShip } from './physics.js';
+import { createSurface, inSunlight, siteNear, stepRover } from './rover.js';
 
 export const PHASE_COUNTDOWN = 'countdown';
 export const PHASE_PLAYING = 'playing';
@@ -64,6 +65,11 @@ export function createWorld(random) {
     route: [],
     routeMode: 'burn', // 'burn' (fast, thirsty) or 'sling' (slow, thrifty) — the route decision
     slingLegs: 0, // planet scans completed while flying slingshot
+    layer: 'orbit', // 'orbit' (the survey ship) or 'surface' (the rover)
+    surface: null, // the planet surface under the rover, while landed
+    roverSurveys: 0, // planets surveyed from the ground, rover-style
+    roverSamples: 0, // samples banked by the rover
+    roverLegs: 0, // landings made this survey
     feats: [],
     result: null, // { complete, reason, rank, samples, surveyed, timeLeft, fuelLeft, feats }
     best: 0,
@@ -111,6 +117,8 @@ export function createWorld(random) {
     if (complete && state.system.id === 'cinderfall') grantFeat('CINDERLIGHT — charted the ember dwarf');
     if (complete && state.system.id === 'vesper-deep') grantFeat('VESPER LIGHT — charted the pulsar');
     if (state.slingLegs >= 3) grantFeat('SLINGSHOT SAVER — 3+ legs on the slingshot');
+    if (state.roverSurveys >= 1) grantFeat('ROVER SURVEYOR — surveyed a planet from the surface');
+    if (state.roverSamples >= 75) grantFeat('GROUND CREW — 75+ samples banked by the rover');
     if (state.samples >= 450) grantFeat('SAMPLE HAUL — 450+ samples banked');
     state.result = {
       complete,
@@ -193,6 +201,11 @@ export function createWorld(random) {
       state.route = [];
       state.routeMode = 'burn';
       state.slingLegs = 0;
+      state.layer = 'orbit';
+      state.surface = null;
+      state.roverSurveys = 0;
+      state.roverSamples = 0;
+      state.roverLegs = 0;
       state.feats = [];
       state.result = null;
       for (const p of state.system.planets) p.scanned = false;
@@ -222,6 +235,83 @@ export function createWorld(random) {
     /** Flip the route (Q, or click the ROUTE card). */
     toggleRoute() {
       state.routeMode = state.routeMode === 'burn' ? 'sling' : 'burn';
+    },
+
+    /** The nearest unscanned planet the ship could land on right now, if any. */
+    landable() {
+      if (state.phase !== PHASE_PLAYING || state.layer !== 'orbit') return null;
+      const next = nearestUnscanned();
+      if (!next) return null;
+      if (!inScanRange(state.ship, next.body)) return null;
+      return next.body;
+    },
+
+    /** Land the rover on the nearest unscanned planet in scan range. Costs fuel;
+     *  the nova clock keeps running on the surface. Returns true on touchdown. */
+    land() {
+      const planet = world.landable();
+      if (!planet) return false;
+      if (state.fuel < ROVER.landCost) {
+        addLog(`Not enough fuel to land on ${planet.name} — need ${ROVER.landCost}.`);
+        return false;
+      }
+      state.fuel = Math.max(0, state.fuel - ROVER.landCost);
+      state.surface = createSurface(state.random, planet);
+      state.layer = 'surface';
+      state.scanning = null; // an orbit scan in progress dies on touchdown
+      state.roverLegs += 1;
+      state.banner = 'TOUCHDOWN!';
+      state.bannerSub = `On ${planet.name} — collect ${ROVER.sites} samples`;
+      state.bannerTime = BANNER_SECONDS;
+      addLog(`Landed the rover on ${planet.name} — ${ROVER.sites} sample sites to find.`);
+      return true;
+    },
+
+    /** Lift the rover back to orbit. Samples already banked stay banked; if all
+     *  three sites were collected, the planet counts as surveyed from the ground.
+     *  Returns true when the ship is back in orbit. */
+    returnToOrbit() {
+      if (state.layer !== 'surface' || !state.surface) return false;
+      const surface = state.surface;
+      const planet = surface.planetName;
+      state.fuel = Math.max(0, state.fuel - ROVER.returnCost);
+      let events = 0;
+      if (surface.collectedCount >= ROVER.sites) {
+        const source = state.system.planets.find((p) => p.name === planet);
+        if (source && !source.scanned) {
+          source.scanned = true;
+          state.surveyed += 1;
+          state.discoveries += 1;
+          state.roverSurveys += 1;
+          const live = planetStates().find((p) => p.name === planet);
+          if (live) state.route.push({ x: live.x, y: live.y });
+          addLog(`Rover survey complete on ${planet} — +${ROVER.sites * ROVER.siteSamples} samples, back in orbit.`);
+          state.banner = 'SURFACE COMPLETE!';
+          state.bannerSub = `${planet} surveyed from the ground`;
+          state.bannerTime = BANNER_SECONDS;
+          state.scanFlash = 1;
+          events |= EVENT_DISCOVERY;
+          // Park the ship just outside the planet's scan ring, ready to fly on.
+          if (live) {
+            state.ship.x = live.x + live.radius + 90;
+            state.ship.y = live.y;
+            state.ship.vx = 0;
+            state.ship.vy = 0;
+            state.ship.angle = -Math.PI / 2;
+            state.ship.trail = [];
+          }
+          if (state.surveyed >= 7) {
+            state.layer = 'orbit';
+            state.surface = null;
+            return finish(true, 'survey') | events;
+          }
+        }
+      } else {
+        addLog(`Lifted off from ${planet} — ${surface.collectedCount}/${ROVER.sites} samples kept.`);
+      }
+      state.layer = 'orbit';
+      state.surface = null;
+      return events;
     },
 
     /** One fixed step. `drive` is the pilot's input; returns an event bitmask. */
@@ -264,6 +354,49 @@ export function createWorld(random) {
           state.novaLeft = 0;
           return finish(false, 'nova') | events;
         }
+      }
+
+      // On the surface the rover drives, the battery is the fuel, and the nova
+      // clock keeps running — landing spends time as well as fuel. The ship
+      // waits in orbit above; scanning is an orbit job.
+      if (state.layer === 'surface' && state.surface) {
+        const surface = state.surface;
+        const rover = surface.rover;
+        const burned = stepRover(rover, { rx: drive.rx || 0, ry: drive.ry || 0 }, surface, dt);
+        rover.battery = Math.max(0, rover.battery - burned - ROVER.idleDrain * dt);
+        if (inSunlight(rover, surface)) {
+          rover.battery = Math.min(ROVER.batteryMax, rover.battery + ROVER.sunRecharge * dt);
+        }
+        // Collecting: hold E on a site; wandering off resets the drill.
+        if (surface.collecting) {
+          const site = surface.collecting.site;
+          const near = siteNear(rover, surface);
+          if (!site.collected && near === site && drive.scan) {
+            surface.collecting.progress += dt / ROVER.collectSeconds;
+            if (surface.collecting.progress >= 1) {
+              site.collected = true;
+              surface.collectedCount += 1;
+              surface.collecting = null;
+              state.samples += ROVER.siteSamples;
+              state.roverSamples += ROVER.siteSamples;
+              state.discoveries += 1;
+              addLog(`Rover sample: ${site.name} on ${surface.planetName} — +${ROVER.siteSamples} samples`);
+              events |= EVENT_DISCOVERY;
+              if (surface.collectedCount >= ROVER.sites) {
+                state.banner = 'SURFACE COMPLETE!';
+                state.bannerSub = `All ${ROVER.sites} samples secured — return to orbit (Q)`;
+                state.bannerTime = BANNER_SECONDS;
+                state.scanFlash = 1;
+              }
+            }
+          } else {
+            surface.collecting = null;
+          }
+        } else if (drive.scan) {
+          const site = siteNear(rover, surface);
+          if (site) surface.collecting = { site, progress: 0 };
+        }
+        return events;
       }
 
       const burned = stepShip(state.ship, { ...drive, route: ROUTE[state.routeMode] }, state.fuel, dt);

@@ -75,6 +75,31 @@ export const ROUTE = {
 /** How long the DISCOVERY! banner stays up after a find, in seconds. */
 export const BANNER_SECONDS = 2.6;
 
+/** The surface rover: the second mode. Land on an unscanned planet (L) and
+ *  drive its rover to collect three sample sites; all three survey the planet
+ *  from the ground, the same as an orbit scan. The battery is the rover's fuel:
+ *  driving drains it, sunlight recharges it, and at zero it crawls on emergency
+ *  power so it can always limp back to a sun patch. Landing and lifting off
+ *  each cost ship fuel; the nova clock keeps running on the surface, so a
+ *  landing spends time as well as fuel. */
+export const ROVER = {
+  sites: 3, // sample sites on each planet's surface
+  siteSamples: 25, // samples one collected site banks
+  collectSeconds: 1.5, // hold E on a site to collect it
+  collectRange: 46, // how close the rover must be to collect
+  batteryMax: 100,
+  driveDrain: 2.5, // battery per second while driving
+  idleDrain: 0.3, // battery per second while parked
+  sunRecharge: 6, // battery per second standing in sunlight
+  landCost: 5, // ship fuel to land
+  returnCost: 5, // ship fuel to lift back to orbit
+  accel: 420, // rover acceleration, world units per second squared
+  maxSpeed: 150,
+  drag: 2.2, // velocity decay per second
+  crawlSpeed: 34, // max speed at zero battery (emergency crawl)
+  radius: 11,
+};
+
 export const PALETTE = {
   backdrop: '#05070f',
   panel: '#0b1220',

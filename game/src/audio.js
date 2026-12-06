@@ -85,6 +85,11 @@ export function createAudio() {
       tone(440, 0.5, 0.12, 0.2);
       tone(880, 1, 0.35, 0.25);
     },
+    /** Two low thuds for a rover touchdown. */
+    touchdown() {
+      tone(110, 0, 0.18, 0.25, 'triangle');
+      tone(90, 0.18, 0.25, 0.22, 'triangle');
+    },
     discovery() {
       tone(523, 0, 0.18, 0.2);
       tone(659, 0.12, 0.18, 0.2);

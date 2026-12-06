@@ -9,6 +9,7 @@ export const ACTION_MUTE = 4;
 export const ACTION_RESTART = 8;
 export const ACTION_SCAN = 16;
 export const ACTION_ROUTE = 32;
+export const ACTION_LAND = 64;
 
 const LEFT = new Set(['ArrowLeft', 'KeyA']);
 const RIGHT = new Set(['ArrowRight', 'KeyD']);
@@ -21,6 +22,7 @@ const PAUSE = new Set(['KeyP', 'Escape']);
 const MUTE = new Set(['KeyM']);
 const RESTART = new Set(['KeyR']);
 const ROUTE = new Set(['KeyQ']);
+const LAND = new Set(['KeyL']);
 
 export function createInput(canvas) {
   let left = false;
@@ -53,6 +55,8 @@ export function createInput(canvas) {
       if (!event.repeat) actions |= ACTION_RESTART;
     } else if (ROUTE.has(event.code)) {
       if (!event.repeat) actions |= ACTION_ROUTE;
+    } else if (LAND.has(event.code)) {
+      if (!event.repeat) actions |= ACTION_LAND;
     } else return;
     event.preventDefault();
   });
@@ -78,7 +82,9 @@ export function createInput(canvas) {
   });
 
   return {
-    /** Steering -1..1, throttle 0..1, braking, boost and scan, from the keys held now. */
+    /** Steering -1..1, throttle 0..1, braking, boost and scan, from the keys held now.
+     *  rx/ry are the same arrows as a rover drive: on the surface Up/Down drive
+     *  forward/back instead of thrusting/braking. */
     drive() {
       return {
         steer: (right ? 1 : 0) - (left ? 1 : 0),
@@ -86,6 +92,8 @@ export function createInput(canvas) {
         braking: down,
         boost,
         scan: scanHeld,
+        rx: (right ? 1 : 0) - (left ? 1 : 0),
+        ry: (down ? 1 : 0) - (up ? 1 : 0),
       };
     },
     /** The one-shot presses since the last call, as ACTION_* flags. */
